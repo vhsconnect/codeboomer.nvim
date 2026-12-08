@@ -1,6 +1,7 @@
 -- [nfnl] fnl/codeboomer/input.fnl
 vim = vim
 local M = {}
+local config = require("codeboomer.config")
 local function close_win(win)
   if vim.api.nvim_win_is_valid(win) then
     return vim.api.nvim_win_close(win, true)
@@ -8,11 +9,37 @@ local function close_win(win)
     return nil
   end
 end
-local function open(_2_)
-  local on_submit = _2_["on-submit"]
-  local alt_on_submit = _2_.on_submit
-  local title = _2_.title
-  local prefill = _2_.prefill
+local function submit_keys()
+  local lhs
+  do
+    local t_2_ = config
+    if (nil ~= t_2_) then
+      t_2_ = t_2_.config
+    else
+    end
+    if (nil ~= t_2_) then
+      t_2_ = t_2_.keybindings
+    else
+    end
+    if (nil ~= t_2_) then
+      t_2_ = t_2_.input_submit
+    else
+    end
+    lhs = t_2_
+  end
+  if not lhs then
+    return {}
+  elseif ("string" == type(lhs)) then
+    return {lhs}
+  else
+    return lhs
+  end
+end
+local function open(_7_)
+  local on_submit = _7_["on-submit"]
+  local alt_on_submit = _7_.on_submit
+  local title = _7_.title
+  local prefill = _7_.prefill
   local on_submit0 = (on_submit or alt_on_submit)
   local buf = vim.api.nvim_create_buf(false, true)
   local bo = vim.bo[buf]
@@ -35,14 +62,24 @@ local function open(_2_)
       return nil
     end
   end
-  local function _5_()
+  local function _10_()
     if not submitted_3f then
       return finish()
     else
       return nil
     end
   end
-  vim.api.nvim_create_autocmd("WinClosed", {pattern = tostring(win), once = true, callback = _5_})
+  vim.api.nvim_create_autocmd("WinClosed", {pattern = tostring(win), once = true, callback = _10_})
+  local function submit_from_key()
+    vim.cmd.stopinsert()
+    return finish()
+  end
+  do
+    local map_opts = {buffer = buf, silent = true, nowait = true, desc = "codeboomer: submit input"}
+    for _, lhs in ipairs(submit_keys()) do
+      vim.keymap.set({"i", "n", "v"}, lhs, submit_from_key, map_opts)
+    end
+  end
   vim.cmd.startinsert()
   return win
 end

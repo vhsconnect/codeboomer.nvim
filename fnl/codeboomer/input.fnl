@@ -6,15 +6,33 @@
 ;; newline (insert mode) / opens a line (normal mode); <Esc> behaves
 ;; exactly like any vim buffer.
 ;;
+;; Opt-in keybindings.input_submit ("<S-CR>" or a list of lhs) maps
+;; buffer-local submit keys in insert, normal and visual mode — the sibling of
+;; <CR>'s newline / open-line. Closing the window still submits. Whether
+;; <S-CR> is distinguishable at all depends on the terminal: kitty, ghostty,
+;; wezterm, foot and iterm2 send a distinct sequence; most others deliver a
+;; plain <CR>, which keeps inserting newlines.
+;;
 ;; Opt-in :prefill (a string) seeds the buffer with existing text —
 ;; the promote/edit flows open the input carrying current wording.
 (global vim vim)
 
 (local M {})
+(local config (require :codeboomer.config))
 
 (fn close-win [win]
   (when (vim.api.nvim_win_is_valid win)
     (vim.api.nvim_win_close win true)))
+
+;; keybindings.input_submit sits under :keybindings for discoverability but
+;; is consumed here rather than by config's global keymap loop: these maps
+;; are buffer-local to the scratch buffer and can only be made at open time.
+;; A single string or a list of lhs; nil / false maps nothing.
+(fn submit-keys []
+  (let [lhs (?. config :config :keybindings :input_submit)]
+    (if (not lhs) []
+        (= :string (type lhs)) [lhs]
+        lhs)))
 
 ;; accept both kebab-case (Fennel callers) and snake_case (Lua callers):
 ;; hyphens survive compilation as string keys, so plugin/codeboomer.lua would
@@ -59,6 +77,21 @@
                                   :once true
                                   :callback #(when (not submitted?)
                                                (finish))})
+    ;; a submit key fires from insert mode, and nvim_win_close does not leave
+    ;; it: without :stopinsert the user lands in insert mode in the window
+    ;; underneath. stopinsert only flags the switch, which neovim performs
+    ;; once this mapping ends; in normal and visual mode it is a no-op
+
+    (fn submit-from-key []
+      (vim.cmd.stopinsert)
+      (finish))
+
+    (let [map-opts {:buffer buf
+                    :silent true
+                    :nowait true
+                    :desc "codeboomer: submit input"}]
+      (each [_ lhs (ipairs (submit-keys))]
+        (vim.keymap.set [:i :n :v] lhs submit-from-key map-opts)))
     (vim.cmd.startinsert)
     win))
 

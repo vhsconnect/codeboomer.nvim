@@ -1,0 +1,31 @@
+name: Bump patch version
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  bump-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bump patch version
+        run: |
+          set -euo pipefail
+          version=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' fnl/codeboomer/version.fnl | head -1)
+          IFS='.' read -r major minor patch <<< "$version"
+          new_version="$major.$minor.$((patch + 1))"
+          sed -i "s/:$version/:$new_version/" fnl/codeboomer/version.fnl
+          sed -i "s/return \"$version\"/return \"$new_version\"/" lua/codeboomer/version.lua
+          echo "new_version=$new_version" >> "$GITHUB_ENV"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: bump patch version to ${{ env.new_version }} [skip ci]"
+          git push

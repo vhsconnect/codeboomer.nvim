@@ -5,6 +5,9 @@
 (local review-agents (require :codeboomer.review-agents))
 (local launch-processes (require :codeboomer.launch-processes))
 
+;; keybindings.input_submit is deliberately absent from this table: its maps
+;; are buffer-local to the input window, so codeboomer/input.fnl makes them
+;; at open time from config.keybindings.input_submit (string or list of lhs)
 (local keymaps
        {:send_prompt [[:n :x]
                       ":Codeboomer SendPrompt<cr>"
