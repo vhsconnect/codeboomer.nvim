@@ -1,15 +1,25 @@
 name: Bump patch version
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [master]
 
 permissions:
   contents: write
 
+# serialize bumps so two quick merges can't race on push;
+# never cancel mid-bump or the version file is left half-bumped
+concurrency:
+  group: bump-version
+  cancel-in-progress: false
+
 jobs:
   bump-patch:
     runs-on: ubuntu-latest
+    # the bot's own push carries [skip ci] so GitHub skips workflows for
+    # it already; this actor check is belt-and-suspenders against a
+    # hand-edited commit message dropping the marker
+    if: github.event.head_commit.author.name != 'github-actions[bot]'
     steps:
       - uses: actions/checkout@v4
 
