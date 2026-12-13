@@ -7,8 +7,6 @@ on:
 permissions:
   contents: write
 
-# serialize bumps so two quick merges can't race on push;
-# never cancel mid-bump or the version file is left half-bumped
 concurrency:
   group: bump-version
   cancel-in-progress: false
@@ -16,12 +14,18 @@ concurrency:
 jobs:
   bump-patch:
     runs-on: ubuntu-latest
-    # the bot's own push carries [skip ci] so GitHub skips workflows for
-    # it already; this actor check is belt-and-suspenders against a
-    # hand-edited commit message dropping the marker
-    if: github.event.head_commit.author.name != 'github-actions[bot]'
+    if: github.event.head_commit.author.name != 'vhs-2[bot]'
     steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.BUMP_APP_ID }}
+          private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Bump patch version
         run: |
@@ -35,7 +39,8 @@ jobs:
 
       - name: Commit and push
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          slug="${{ steps.app-token.outputs.app-slug }}"
+          git config user.name "$slug[bot]"
+          git config user.email "${{ steps.app-token.outputs.user-id }}+$slug[bot]@users.noreply.github.com"
           git commit -am "chore: bump patch version to ${{ env.new_version }} [skip ci]"
           git push
