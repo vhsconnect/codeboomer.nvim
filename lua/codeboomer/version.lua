@@ -1,2 +1,2 @@
 -- [nfnl] fnl/codeboomer/version.fnl
-return "0.0.3"
+return "0.0.4"
