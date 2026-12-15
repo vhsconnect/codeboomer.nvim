@@ -15,11 +15,12 @@
 (local flash-ns (vim.api.nvim_create_namespace :codeboomer-review-flash))
 (local flash-ms 2000)
 (local pane-width 40)
-(local pane-keys-footer [(.. "── keys " (string.rep "─" (- pane-width 8)))
-                         "r reply · a agent · d delete"
-                         "p promote · e edit · f refresh"
-                         "q resolve · n/N thread"
-                         "x mark for exec · z exec"])
+(local pane-keys-footer
+       [(.. "── keys " (string.rep "─" (- pane-width 8)))
+        "r reply · a agent · d delete"
+        "p promote · e edit · f refresh"
+        "q resolve · n/N thread"
+        "x mark for exec · z exec · s send"])
 
 (local rest-ms 100)
 (local db-refresh-ms 5000)
@@ -298,6 +299,17 @@
                          (fix (or t.id 0))
                          (refresh-pane))))))
 
+;; send now (s): ship this thread right away with the default
+;; directive — lazy require for the same reason as pane-fix-now
+(fn pane-send-now []
+  (let [t (pane-thread-at (?. (vim.api.nvim_win_get_cursor pane-win) 1))]
+    (if (not t)
+        (vim.notify "codeboomer: no thread block under the pane cursor"
+                    vim.log.levels.WARN)
+        (let [send (. (require :codeboomer.init) :SendThread)]
+          (send (or t.id 0))
+          (refresh-pane)))))
+
 (fn virgin-body [t]
   (let [cs (review.conversation-comments (or t.id 0))]
     (when (= 1 (length cs))
@@ -457,6 +469,9 @@
     (vim.keymap.set :n :z pane-fix-now
                     {:buffer buf
                      :desc "codeboomer: exec this thread right away"})
+    (vim.keymap.set :n :s pane-send-now
+                    {:buffer buf
+                     :desc "codeboomer: send this thread with the default directive"})
     (vim.keymap.set :n :p pane-promote
                     {:buffer buf
                      :desc "codeboomer: promote this thread to the PR review"})

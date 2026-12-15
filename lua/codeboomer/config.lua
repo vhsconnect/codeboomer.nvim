@@ -20,43 +20,66 @@ local function fold_by_label(defaults, entries)
   end
   return effective
 end
+local function builtin_directives(entries)
+  local builtins = directives.defaults()
+  local user_default_3f
+  do
+    local hit = false
+    for _, e in ipairs((entries or {})) do
+      if hit then break end
+      if e.default then
+        hit = true
+      else
+        hit = false
+      end
+    end
+    user_default_3f = hit
+  end
+  if user_default_3f then
+    for _, d in ipairs(builtins) do
+      d.default = nil
+    end
+  else
+  end
+  return builtins
+end
 M["debug?"] = function()
-  local t_2_ = M
-  if (nil ~= t_2_) then
-    t_2_ = t_2_.config
+  local t_4_ = M
+  if (nil ~= t_4_) then
+    t_4_ = t_4_.config
   else
   end
-  if (nil ~= t_2_) then
-    t_2_ = t_2_.debug
+  if (nil ~= t_4_) then
+    t_4_ = t_4_.debug
   else
   end
-  return t_2_
+  return t_4_
 end
 M.setup = function(opts)
   M.config = vim.tbl_deep_extend("force", (M.config or {}), (opts or {}))
   do
     local prompting = (M.config.prompting or {})
-    prompting.directives = fold_by_label(directives.defaults(), prompting.directives)
+    prompting.directives = fold_by_label(builtin_directives(prompting.directives), prompting.directives)
     prompting.review_agents = fold_by_label(review_agents.defaults(), prompting.review_agents)
     prompting.launch_processes = fold_by_label(launch_processes.defaults(), prompting.launch_processes)
     M.config.prompting = prompting
   end
-  for k, _5_ in pairs(keymaps) do
-    local mode = _5_[1]
-    local rhs = _5_[2]
-    local desc = _5_[3]
+  for k, _7_ in pairs(keymaps) do
+    local mode = _7_[1]
+    local rhs = _7_[2]
+    local desc = _7_[3]
     local lhs
     do
-      local t_6_ = M.config
-      if (nil ~= t_6_) then
-        t_6_ = t_6_.keybindings
+      local t_8_ = M.config
+      if (nil ~= t_8_) then
+        t_8_ = t_8_.keybindings
       else
       end
-      if (nil ~= t_6_) then
-        t_6_ = t_6_[k]
+      if (nil ~= t_8_) then
+        t_8_ = t_8_[k]
       else
       end
-      lhs = t_6_
+      lhs = t_8_
     end
     if lhs then
       vim.keymap.set(mode, lhs, rhs, {desc = desc})

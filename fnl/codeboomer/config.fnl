@@ -65,6 +65,20 @@
           (table.insert effective entry)))
     effective))
 
+;; a user directive flagged default takes the flag from the built-ins,
+;; so the user's pick wins wherever it lands in the folded list
+(fn builtin-directives [entries]
+  (let [builtins (directives.defaults)
+        user-default? (accumulate [hit false _ e (ipairs (or entries []))
+                                   &until hit]
+                        (if e.default
+                            true
+                            false))]
+    (when user-default?
+      (each [_ d (ipairs builtins)]
+        (set d.default nil)))
+    builtins))
+
 ;; the debug flag, read per db call by the macros in macros.fnlm —
 ;; nil until setup() opts set `debug = true` (macro expansion happens
 ;; at compile time, before setup could ever run, so the read has to
@@ -75,7 +89,8 @@
   (set M.config (vim.tbl_deep_extend :force (or M.config {}) (or opts {})))
   (let [prompting (or M.config.prompting {})]
     (set prompting.directives
-         (fold-by-label (directives.defaults) prompting.directives))
+         (fold-by-label (builtin-directives prompting.directives)
+                        prompting.directives))
     (set prompting.review_agents
          (fold-by-label (review-agents.defaults) prompting.review_agents))
     (set prompting.launch_processes

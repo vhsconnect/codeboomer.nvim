@@ -498,7 +498,7 @@ local function _86_()
   end
 end
 M.FlushWithDirective = _86_
-local function _93_(thread_id)
+local function send_thread(thread_id, directive_text, directive_name)
   if codeboomer.pane then
     local pending
     do
@@ -522,12 +522,12 @@ local function _93_(thread_id)
     if (0 == #pending) then
       return schedule_notify(string.format("codeboomer: thread #%d has nothing unsent", (thread_id or 0)), vim.log.levels.WARN)
     else
-      send_batch(pending, agent["fix-directive"]())
-      schedule_notify(string.format("codeboomer: thread #%d sent with the fix directive", (thread_id or 0)), vim.log.levels.INFO)
+      send_batch(pending, directive_text)
+      schedule_notify(string.format("codeboomer: thread #%d sent with %s", (thread_id or 0), directive_name), vim.log.levels.INFO)
       return true
     end
   else
-    local function _97_()
+    local function _96_()
       local pending
       do
         local tbl_26_ = {}
@@ -550,13 +550,25 @@ local function _93_(thread_id)
       if (0 == #pending) then
         return schedule_notify(string.format("codeboomer: thread #%d has nothing unsent", (thread_id or 0)), vim.log.levels.WARN)
       else
-        send_batch(pending, agent["fix-directive"]())
-        schedule_notify(string.format("codeboomer: thread #%d sent with the fix directive", (thread_id or 0)), vim.log.levels.INFO)
+        send_batch(pending, directive_text)
+        schedule_notify(string.format("codeboomer: thread #%d sent with %s", (thread_id or 0), directive_name), vim.log.levels.INFO)
         return true
       end
     end
-    return choose_pane(all_panes(), _97_)
+    return choose_pane(all_panes(), _96_)
   end
 end
-M.FixThread = _93_
+local function _101_(thread_id)
+  return send_thread(thread_id, agent["fix-directive"](), "the fix directive")
+end
+M.FixThread = _101_
+local function _102_(thread_id)
+  local directive = directives.default()
+  if directive then
+    return send_thread(thread_id, directive.text, string.format("the \"%s\" directive", directive.label))
+  else
+    return schedule_notify("codeboomer: no default directive \226\128\148 flag one with default = true in prompting.directives", vim.log.levels.WARN)
+  end
+end
+M.SendThread = _102_
 return M
