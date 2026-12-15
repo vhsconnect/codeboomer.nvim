@@ -71,9 +71,7 @@
   (let [builtins (directives.defaults)
         user-default? (accumulate [hit false _ e (ipairs (or entries []))
                                    &until hit]
-                        (if e.default
-                            true
-                            false))]
+                        (if e.default true false))]
     (when user-default?
       (each [_ d (ipairs builtins)]
         (set d.default nil)))
