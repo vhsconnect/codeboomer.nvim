@@ -7,6 +7,7 @@
 
 (local review (helpers.module :codeboomer.review))
 (local codeboomer (helpers.module :codeboomer))
+(local directives (helpers.module :codeboomer.directives))
 
 (helpers.env)
 
@@ -101,6 +102,23 @@
                     (let [paste (helpers.fake-log :tmux-paste.txt)]
                       (assert (not= nil (paste:find "right away" 1 true)))
                       (assert (not= nil (paste:find "are a go-ahead" 1 true)))))))
+            (it "send now ships a fresh annotation with the default directive"
+                (fn []
+                  (annotate-lines files.main 10 12 "why a loop here?")
+                  (let [sid (. (review.session-for) :id)]
+                    (helpers.edit files.main)
+                    (rest (api.nvim_get_current_win) 10)
+                    (helpers.fzf-pick "Pick a Pane> " "%2")
+                    (api.nvim_command "Codeboomer SetPane")
+                    (press-in-pane (api.nvim_get_current_tabpage) :s)
+                    (wait-notified "sent with the \"Review %- converse only\" directive")
+                    (eq [] (icollect [_ p (ipairs (review.pending-for-flush sid))]
+                             p.comment.body))
+                    (let [paste (helpers.fake-log :tmux-paste.txt)]
+                      (assert (not= nil (paste:find "why a loop here?" 1 true)))
+                      (assert (not= nil
+                                    (paste:find "Do not make any code changes."
+                                                1 true)))))))
             (it "deletes the reset session with its threads and comments"
                 (fn []
                   (annotate-lines files.main 10 12 "why a loop here?")
@@ -150,3 +168,34 @@
                         (assert.is_nil (review.agent-reply file-thread.id
                                                            "late answer"))
                         (eq 1 (length (review.comments-for fresh-thread.id))))))))))
+
+(describe "the default directive"
+          (fn []
+            (before_each (fn []
+                           (clear)
+                           (helpers.setup-test-repo)
+                           (helpers.setup-codeboomer)
+                           (api.nvim_command "runtime plugin/codeboomer.lua")))
+            (it "is the built-in converse only directive out of the box"
+                (fn []
+                  (codeboomer.setup {})
+                  (eq "Review - converse only" (. (directives.default) :label))))
+            (it "is the user's flagged directive over the built-in one"
+                (fn []
+                  (codeboomer.setup {:prompting {:directives [{:label "Ship it"
+                                                               :text "Ship it now."
+                                                               :default true}]}})
+                  (eq ["Ship it"]
+                      (icollect [_ d (ipairs (directives.list))]
+                        (when d.default d.label)))))
+            (it "warns instead of sending when no directive is flagged"
+                (fn []
+                  (codeboomer.setup {:prompting {:directives [{:label "Review - converse only"
+                                                               :text "Just talk."}]}})
+                  (annotate-lines files.main 10 12 "why a loop here?")
+                  (let [sid (. (review.session-for) :id)]
+                    (codeboomer.SendThread (. (thread-on sid files.main) :id))
+                    (wait-notified "no default directive")
+                    (eq ["why a loop here?"]
+                        (icollect [_ p (ipairs (review.pending-for-flush sid))]
+                          p.comment.body)))))))

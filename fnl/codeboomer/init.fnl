@@ -364,25 +364,38 @@
        (with-pan (picker.choose "Pick a Directive> " (directives.list)
                                 #$1.label #(flush-pending $1.text)))))
 
-;; the sidebar's z (fix now): ship ONE thread right away — its unsent
-;; comments (a queued go-ahead included) ride with the fix directive,
-;; no FlushWithDirective round-trip. True when something went out
+;; ship ONE thread right away — its unsent comments (a queued go-ahead
+;; included) ride with directive-text, no FlushWithDirective
+;; round-trip. True when something went out
+(fn send-thread [thread-id directive-text directive-name]
+  (with-pan (let [pending (icollect [_ a (ipairs (review.pending-for-flush (sidebar.session-id)))]
+                            (when (= (or a.thread.id 0) (or thread-id 0))
+                              a))]
+              (if (= 0 (length pending))
+                  (schedule-notify (string.format "codeboomer: thread #%d has nothing unsent"
+                                                  (or thread-id 0))
+                                   vim.log.levels.WARN)
+                  (do
+                    (send-batch pending directive-text)
+                    (schedule-notify (string.format "codeboomer: thread #%d sent with %s"
+                                                    (or thread-id 0)
+                                                    directive-name)
+                                     vim.log.levels.INFO)
+                    true)))))
+
+;; the sidebar's z (fix now)
 (set M.FixThread (fn [thread-id]
-                   (with-pan (let [pending (icollect [_ a (ipairs (review.pending-for-flush (sidebar.session-id)))]
-                                             (when (= (or a.thread.id 0)
-                                                      (or thread-id 0))
-                                               a))]
-                               (if (= 0 (length pending))
-                                   (schedule-notify (string.format "codeboomer: thread #%d has nothing unsent"
-                                                                   (or thread-id
-                                                                       0))
-                                                    vim.log.levels.WARN)
-                                   (do
-                                     (send-batch pending (agent.fix-directive))
-                                     (schedule-notify (string.format "codeboomer: thread #%d sent with the fix directive"
-                                                                     (or thread-id
-                                                                         0))
-                                                      vim.log.levels.INFO)
-                                     true))))))
+                   (send-thread thread-id (agent.fix-directive)
+                                "the fix directive")))
+
+;; the sidebar's s (send now): the directive flagged default
+(set M.SendThread
+     (fn [thread-id]
+       (let [directive (directives.default)]
+         (if directive
+             (send-thread thread-id directive.text
+                          (string.format "the \"%s\" directive" directive.label))
+             (schedule-notify "codeboomer: no default directive — flag one with default = true in prompting.directives"
+                              vim.log.levels.WARN)))))
 
 M

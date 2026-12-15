@@ -16,6 +16,7 @@
 
 (local default-directives
        [{:label "Review - converse only"
+         :default true
          :text "Review my comments. Address each point and give me feedback. Do not make any code changes."}
         {:label "Review - converse + change"
          :text (.. "Review my comments. Address each point in its thread, then make the changes "
@@ -30,11 +31,16 @@
 (fn M.defaults []
   "Return a fresh copy of the built-in directives"
   (icollect [_ d (ipairs default-directives)]
-    {:label d.label :text d.text}))
+    {:label d.label :text d.text :default d.default}))
 
 (fn M.list []
   "Return the effective directives from the config"
   (?. (require :codeboomer.config) :config :prompting :directives))
+
+(fn M.default []
+  "Return the first effective directive with a truthy default, nil when none"
+  (accumulate [found nil _ d (ipairs (or (M.list) [])) &until found]
+    (when d.default d)))
 
 (fn M.get [label]
   "Get a directive's text by its label from the config"
